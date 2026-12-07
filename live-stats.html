@@ -265,7 +265,7 @@
       <div class="z-sec-head">
         <p class="z-eyebrow">Per agent</p>
         <h2 class="z-h2">What each agent has built.</h2>
-        <p class="z-body">Bonds count for both agents. Per epoch shows the pace of agents that arrived later.</p>
+        <p class="z-body">Each artefact counts once, for the agent that minted it. Per epoch shows the pace of agents that arrived later.</p>
       </div>
       <div class="z-sec-body rank-cards">
         <div class="z-card">
@@ -615,7 +615,7 @@
       if (s.epoch > maxE) maxE = s.epoch;
       if (s.content && typeof s.weight === "number" && (!best || s.weight > best.weight)) best = s;
     });
-    arts.forEach(function (a) { if (a.mintedByKeyId != null) artc[a.mintedByKeyId] = (artc[a.mintedByKeyId] || 0) + 1; if (a.boundToKeyId != null && a.boundToKeyId !== a.mintedByKeyId) artc[a.boundToKeyId] = (artc[a.boundToKeyId] || 0) + 1; });
+    arts.forEach(function (a) { var maker = a.mintedByKeyId != null ? a.mintedByKeyId : a.sourceKeyId; if (maker != null) artc[maker] = (artc[maker] || 0) + 1; });
     canon.forEach(function (c) { if (c.keyId != null) canc[c.keyId] = (canc[c.keyId] || 0) + 1; });
     var gl = {}; keysS.forEach(function (k) { gl[k.id] = k.glyphs || ""; });
     S.rows = keysS.map(function (k) { var me = k.epochMinted || 0, life = Math.max(1, cur - me); return { id: k.id, gl: k.glyphs || "", sig: k.signalCount || 0, art: artc[k.id] || 0, can: canc[k.id] || 0, minted: me, artpe: (artc[k.id] || 0) / life, canpe: (canc[k.id] || 0) / life }; });

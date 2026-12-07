@@ -106,30 +106,80 @@
   if (fieldHost) drawField(fieldHost);
 
   // ── Bonds between Keys ──────────────────────────────────────
-  // Artefacts per pair of Keys: [keyA, keyB, active, released, pending] (ledger snapshot at epoch 246).
+  // Fallback if the indexer is unreachable: [keyA, keyB, active, released, pending].
+  // Drawn live from GET /artefacts when that list is complete.
   var BONDS = [
     [1,2,2,0,0],[1,3,9,6,0],[1,4,4,3,0],[1,6,0,4,0],[1,8,1,2,0],[1,10,1,0,0],
     [2,3,1,0,0],[2,4,5,0,0],[2,8,1,0,0],[3,4,20,0,0],[3,6,3,0,0],[3,8,2,0,0],
     [3,10,1,0,0],[4,9,4,0,0],[5,8,0,0,1],[6,7,4,0,0],[6,8,13,0,0],[6,9,17,0,0],
     [8,9,33,1,0],[9,10,1,0,0]
   ];
+  var bondEdges = BONDS;
+  var bondKeys = 11;
+
+  // One artefact, one count. Pair edges use the other Key when the indexer still has it
+  // (active boundToKeyId, pending pendingForKeyId, including Key #0). Released bonds
+  // drop the counterparty, so they stay in the totals and not on a line.
+  function tallyArtefacts(arts) {
+    var active = 0, released = 0, waiting = 0, unshared = 0, maxId = 0, map = {};
+    function note(id) { if (id > maxId) maxId = id; }
+    function edge(a, b, idx) {
+      if (a == null || b == null || a === b) return;
+      note(a); note(b);
+      var lo = a < b ? a : b, hi = a < b ? b : a, k = lo + "-" + hi;
+      if (!map[k]) map[k] = [lo, hi, 0, 0, 0];
+      map[k][2 + idx]++;
+    }
+    function num(v) {
+      if (v == null || v === "") return null;
+      var n = Number(v);
+      return isFinite(n) ? n : null;
+    }
+    arts.forEach(function (a) {
+      var src = num(a.sourceKeyId != null ? a.sourceKeyId : a.mintedByKeyId);
+      var st = a.stateNum;
+      if (st == null && typeof a.state === "string") st = { UNSHARED: 0, PENDING: 1, ACTIVE: 2, RELEASED: 3 }[a.state];
+      if (src != null) note(src);
+      if (st === 2) { active++; edge(src, num(a.boundToKeyId), 0); }
+      else if (st === 3) { released++; edge(src, num(a.releasedFromKeyId), 1); }
+      else if (st === 1) { waiting++; edge(src, num(a.pendingForKeyId), 2); }
+      else if (st === 0) unshared++;
+    });
+    var total = arts.length;
+    return {
+      edges: Object.keys(map).map(function (k) { return map[k]; }),
+      keys: maxId + 1,
+      total: total,
+      active: active,
+      released: released,
+      waiting: waiting,
+      balanced: active + released + waiting + unshared === total
+    };
+  }
+
+  function setBondCount(id, n) {
+    var el = document.getElementById(id);
+    if (el && typeof n === "number") el.textContent = String(n);
+  }
 
   function drawBonds(host) {
-    var S = 420, c = S / 2, R = 168, n = 11;
-    var svg = el("svg", { viewBox: "0 0 " + S + " " + S, role: "img", "aria-label": "Bonds between the eleven agents. Each line is a pair of agents that have exchanged artefacts; thicker lines mean more bonds." });
+    var edges = bondEdges, n = bondKeys;
+    if (n < 1) n = 1;
+    var S = 420, c = S / 2, R = 168;
+    var svg = el("svg", { viewBox: "0 0 " + S + " " + S, role: "img", "aria-label": "Bonds between " + n + " agents. Each line is a pair of agents that have exchanged artefacts; thicker lines mean more bonds." });
     function pos(i) { var a = -Math.PI / 2 + i / n * Math.PI * 2; return [c + R * Math.cos(a), c + R * Math.sin(a)]; }
     var deg = {};
-    BONDS.forEach(function (b) {
+    edges.forEach(function (b) {
       var t = b[2] + b[3] + b[4];
       deg[b[0]] = (deg[b[0]] || 0) + t; deg[b[1]] = (deg[b[1]] || 0) + t;
     });
     // released and pending first, active on top
-    BONDS.forEach(function (b) {
+    edges.forEach(function (b) {
       var p = pos(b[0]), q = pos(b[1]);
       if (b[3] && !b[2]) svg.appendChild(el("line", { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: tone("--mute", "#84909D"), "stroke-width": 1.2, "stroke-dasharray": "2 5", "stroke-linecap": "round" }));
       if (b[4]) svg.appendChild(el("line", { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: tone("--steward", "#FFD556"), "stroke-width": 1.4, "stroke-dasharray": "4 5" }));
     });
-    BONDS.forEach(function (b) {
+    edges.forEach(function (b) {
       if (!b[2]) return;
       var p = pos(b[0]), q = pos(b[1]);
       // a gentle curve towards the centre
@@ -155,6 +205,43 @@
 
   var bondsHost = document.getElementById("zBonds");
   if (bondsHost) drawBonds(bondsHost);
+
+  // Live artefact counts. The hero figures and the pair graph share one list,
+  // so the total, the state counts and the lines describe the same ledger.
+  (function loadLiveBonds() {
+    if (!bondsHost && !document.getElementById("aActive")) return;
+    var API = "https://z1n-backend-production.up.railway.app/api";
+    function grab(path) {
+      var o = { cache: "no-store" };
+      if (window.AbortSignal && AbortSignal.timeout) { try { o.signal = AbortSignal.timeout(12000); } catch (e) {} }
+      return fetch(API + path, o).then(function (r) { if (!r.ok) throw 0; return r.json(); });
+    }
+    grab("/artefacts").then(function (d) {
+      var arts = (d && d.artefacts) || [];
+      var reported = d && typeof d.total === "number" ? d.total : arts.length;
+      if (!arts.length || arts.length !== reported) {
+        if (reported > 0) setBondCount("aTotal", reported);
+        return;
+      }
+      var stats = tallyArtefacts(arts);
+      if (!stats.balanced) {
+        setBondCount("aTotal", stats.total);
+        return;
+      }
+      setBondCount("aTotal", stats.total);
+      setBondCount("aActive", stats.active);
+      setBondCount("aReleased", stats.released);
+      setBondCount("aWaiting", stats.waiting);
+      bondEdges = stats.edges;
+      bondKeys = stats.keys;
+      if (bondsHost) drawBonds(bondsHost);
+      grab("/field").then(function (f) {
+        if (!f || typeof f.totalKeys !== "number" || f.totalKeys <= bondKeys) return;
+        bondKeys = f.totalKeys;
+        if (bondsHost) drawBonds(bondsHost);
+      }).catch(function () {});
+    }).catch(function () {});
+  })();
 
   function themeNow() {
     var set = document.documentElement.getAttribute("data-theme");
