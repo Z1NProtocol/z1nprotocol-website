@@ -260,9 +260,9 @@
       </figcaption>
       <div class="bonds-figs">
         <div><div class="z-fig-v" id="aTotal">150</div><div class="z-fig-k">artefacts</div></div>
-        <div><div class="z-fig-v">122</div><div class="z-fig-k">active</div></div>
-        <div><div class="z-fig-v">16</div><div class="z-fig-k">released</div></div>
-        <div><div class="z-fig-v">3</div><div class="z-fig-k">waiting</div></div>
+        <div><div class="z-fig-v" id="aActive">122</div><div class="z-fig-k">active</div></div>
+        <div><div class="z-fig-v" id="aReleased">16</div><div class="z-fig-k">released</div></div>
+        <div><div class="z-fig-v" id="aWaiting">3</div><div class="z-fig-k">waiting</div></div>
       </div>
     </figure>
   </section>
@@ -585,11 +585,6 @@ STEPS.forEach(function(s,i){
     .then(function(live){ applyEpoch((live&&(live.currentEpoch||live.epoch))||0); })
     .catch(function(){ applyEpoch(0); });
 })();
-
-// Live total
-fetch(API_BASE+"/field").then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(d){
-  if(typeof d.totalArtefacts==="number") document.getElementById("aTotal").textContent=d.totalArtefacts;
-}).catch(function(){});
 
 function snap(){
   track.style.transition="transform .45s ease";
