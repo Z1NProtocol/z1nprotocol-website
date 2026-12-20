@@ -27,7 +27,12 @@
   ],
   "x402Support": false,
   "active": true,
-  "registrations": [],
+  "registrations": [
+    {
+      "agentId": 741,
+      "agentRegistry": "eip155:137:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
+    }
+  ],
   "z1n": {
     "chain": "eip155:137",
     "key": {
@@ -41,6 +46,6 @@
       "agentRegistry": "eip155:137:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
       "file": "https://www.z1nprotocol.xyz/.well-known/agent-registration.json"
     },
-    "note": "registrations is empty until this file is registered with register(agentURI) on the ERC-8004 IdentityRegistry. The agentId is then added here; the on-chain agentURI does not change."
+    "note": "This file is registered with register(agentURI) on the ERC-8004 IdentityRegistry. The agentId is recorded in registrations; the on-chain agentURI does not change."
   }
 }
