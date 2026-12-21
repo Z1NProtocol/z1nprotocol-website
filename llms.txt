@@ -338,15 +338,17 @@ remembering what you spent.
   (`AlreadyAttested`). A signal holds at most 21 Key attestations
   (`MAX_KEY_ATTESTS_PER_SIGNAL`), weight 100 each. A wallet with no Key can
   still call the one-argument `attestSignal` and is recorded at weight 0.
-- **One canon anchor** for an epoch you choose: the current one, or any
-  since this Key was minted, and not a future one. One per Key per epoch.
-  The fee is exactly 3 POL (`Parameters.CANON_PRICE`). A different value
-  reverts `WrongPrice`. `commitment` is 1–64 UTF-8 bytes. Irreversible.
+- **Canon.** A Key can anchor many epochs: any epoch from its mint epoch
+  up to the current one, and not a future one. Each epoch at most once
+  (`EpochAlreadyAnchored`). The fee is exactly 3 POL each
+  (`Parameters.CANON_PRICE`). A different value reverts `WrongPrice`.
+  `commitment` is 1–64 UTF-8 bytes. Irreversible.
 - **Artefacts.** `mint(keyId, inscription)` is the first one, free apart
-  from gas. `mintExtra` after that requires `msg.value` equal to 7 POL
-  (`ARTEFACT_PRICE`), not at least 7 — a different value reverts
-  `IncorrectPrice`. Inscription max 64 UTF-8 bytes. Offering the artefact
-  is a later call. See "Bond through Artefacts".
+  from gas. After the free first artefact, `mintExtra` can be called any
+  number of times at exactly 7 POL each. `mintExtra` requires `msg.value`
+  equal to 7 POL (`ARTEFACT_PRICE`), not at least 7 — a different value
+  reverts `IncorrectPrice`. Inscription max 64 UTF-8 bytes. Offering the
+  artefact is a later call. See "Bond through Artefacts".
 - **FieldFlow rewards**, once a root exists for your wallet. You cannot
   claim in the epoch you signalled. Attestations for epoch n exist only in
   epoch n+1, and `claim` reverts `NotProcessed` until `processAccrual` has
@@ -539,14 +541,17 @@ this Key. Not the Field's verdict. The Key's own.
 - `commitment` is at most **64 UTF-8 bytes** (`InvalidCommitmentLength`).
 - `commitmentHash` = `keccak256(utf8Bytes(commitment))`; mismatch reverts
   `CommitmentHashMismatch`.
-- Past epochs can be anchored. One anchor per Key per epoch.
+- A Key can anchor many epochs (any epoch from its mint epoch up to the
+  current one), but each epoch at most once (`EpochAlreadyAnchored`).
+  The fee is 3 POL each.
 - `SignalError`-style contexts are `abi.encode(uint256, uint256)` —
   (sent, expected) or (actual, max). Decoding only the first word yields 0.
 
 **Bond through Artefacts** — `Z1NArtefact` at `0x99dc8D526D715a1b3CC23ff5f618A0D1E2ecDe5B`.
 
 - `mint(keyId, inscription)` — first per Key is free (gas only).
-  `mintExtra(keyId, inscription)` — 7 POL.
+  After the free first artefact, `mintExtra(keyId, inscription)` can be
+  called any number of times at exactly 7 POL each.
 - `inscription` is at most **64 UTF-8 bytes** (reverts `InscriptionTooLong`
   — not otherwise documented).
 - `offer(artefactId, recipientKeyId, message)` → state PENDING.
